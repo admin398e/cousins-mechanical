@@ -5106,8 +5106,20 @@ async function processTyreStockForOrder(env, order) {
       order.notes ? "Notes: " + order.notes : null,
     ].filter(Boolean).join("\n");
 
+    /*
+     * AUTO-CONFIRM (Dec 2026, on the owner's instruction).
+     *
+     * The pending/confirm step was costing work: booking alerts went to an
+     * inbox the owner does not have on his phone, so requests sat unconfirmed.
+     * With AUTO_CONFIRM_BOOKINGS = "yes" a website booking is booked in at
+     * once, the customer gets the normal confirmation, and the owner gets a
+     * text with the customer's number — if he cannot make it, he rings them
+     * to rearrange. Unset, the old pending flow is unchanged.
+     */
+    const autoConfirm = String(env.AUTO_CONFIRM_BOOKINGS || "").toLowerCase() === "yes";
+
     // Customer confirmation (only possible if they gave us an address).
-    if (order.email) {
+    if (order.email && !autoConfirm) {
       await safe("customer-email", async () => {
         const ics = buildICS(order, env.MAIL_FROM);
         const site = env.SITE_URL || "https://cousinsmechanicalservices.co.uk";
@@ -5164,7 +5176,7 @@ async function processTyreStockForOrder(env, order) {
     // Studio first, so the wording lives somewhere Josh can edit without a
     // deploy, then the plain Messages API if Studio is unset or errors. A
     // confirmation is too important to depend on one path.
-    await safe("customer-sms", async () => {
+    if (!autoConfirm) await safe("customer-sms", async () => {
       const studio = await triggerStudioFlow(env, order.phone, {
         customer_name: String(order.name || "there").trim().split(/\s+/)[0],
         booking_time: when.trim(),
@@ -5182,9 +5194,37 @@ async function processTyreStockForOrder(env, order) {
         "booking confirmation");
     });
 
+    // Auto-confirm: one path, the same confirmJob() the dashboard button uses,
+    // so the customer text, email, deposit link and diary title all match.
+    let confirmed = null;
+    if (autoConfirm) {
+      confirmed = await safe("auto-confirm", async () => {
+        const arr = JSON.parse((await env.CMS_KV.get(emailKey)) || "[]");
+        const i = arr.findIndex(o => o.ref === order.ref);
+        if (i < 0) return null;
+        const r = await confirmJob(env, ctx, emailKey, arr, i, "auto");
+        return r && r.job ? r.job : null;
+      });
+      if (confirmed) Object.assign(order, confirmed);
+    }
+
     // Owner alert — Josh must hear about a new job even if the customer gave no
     // email and even if he is not looking at the dashboard.
-    await safe("owner-alert", async () => {
+    if (autoConfirm) await safe("owner-alert", async () => {
+      const ownerTo = validEmail(env.OWNER_EMAIL) ? env.OWNER_EMAIL : env.MAIL_FROM;
+      const status = confirmed ? "BOOKED IN" : "NEW BOOKING (auto-confirm failed — confirm in Admin)";
+      if (ownerTo) {
+        ctx.waitUntil(recordJobMail(env, emailKey, order.ref, "owner",
+          sendEmailTracked(env, null, ownerTo,
+            `${status} ${order.ref} — ${order.svcLabel || order.service || "Mobile job"} — ${when.trim()}`,
+            `New booking from the website. It is booked in and the customer has been told.\n\n${lines}\n\nCan't make it? Ring ${order.name} on ${order.phone} to rearrange.`)));
+      }
+      if (env.OWNER_PHONE) {
+        ctx.waitUntil(sendSMS(env, env.OWNER_PHONE,
+          `${status} ${order.ref}: ${order.svcLabel || order.service || "job"} · ${order.reg || ""} · ${when.trim()} · ${order.postcode || ""} · ${order.name} ${order.phone}. Can't make it? Ring them to rearrange.`));
+      }
+    });
+    else await safe("owner-alert", async () => {
       // Fall back to MAIL_FROM when OWNER_EMAIL is missing OR malformed. A
       // typo in one secret must not mean nobody at Cousins hears about a job.
       const ownerTo = validEmail(env.OWNER_EMAIL) ? env.OWNER_EMAIL : env.MAIL_FROM;

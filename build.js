@@ -260,7 +260,7 @@ ${ld}
       ${nav('/#reg', 'Tyres &amp; Parts')}
       ${nav('/faq', 'FAQ')}
       ${nav('/#track', 'Track Job')}
-      <a href="/#reg" style="background:#e8791a;color:#14100e;font-weight:700;padding:9px 16px;border-radius:8px;font-size:14.5px;text-decoration:none">Book online</a>
+      <a href="/#book" style="background:#e8791a;color:#14100e;font-weight:700;padding:9px 16px;border-radius:8px;font-size:14.5px;text-decoration:none">Book online</a>
     </nav>
   </div>
 </header>
@@ -287,7 +287,7 @@ ${crumb}${body}
         ${foot('/#reg', 'Tyres &amp; Parts')}
         ${foot('/#work', 'Recent Work')}
         ${foot('/#track', 'Track Job')}
-        ${foot('/#reg', 'Book online')}
+        ${foot('/#book', 'Book online')}
       </div>
     </div>
     <div>

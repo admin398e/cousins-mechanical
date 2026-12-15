@@ -133,6 +133,7 @@ const env = {
   UKVD_API_KEY: process.env.UKVD_API_KEY || '',
   UKVD_BASE: process.env.UKVD_BASE || '',
   SITE_URL: process.env.SITE_URL || `http://localhost:${PORT}`,
+  AUTO_CONFIRM_BOOKINGS: process.env.AUTO_CONFIRM_BOOKINGS || '',
   RESEND_API_KEY: process.env.RESEND_API_KEY || '',
   MAIL_FROM: process.env.MAIL_FROM || '',
   // Which email service carries the mail. The live choice is a dashboard

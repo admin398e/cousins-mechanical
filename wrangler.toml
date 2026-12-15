@@ -120,6 +120,17 @@ namespace_id = "1003"
 binding = "CMS_KV"
 id = "cdd61c6aa2564cfea5af8afc48f7e947"
 
+# ---------------------------------------------------------------------------
+# Plain (non-secret) settings.
+#
+# AUTO_CONFIRM_BOOKINGS — "yes": a website booking is booked in straight away,
+# the customer is confirmed, and the owner is texted with their number so he
+# can ring to rearrange if he cannot make it. Anything else: the old flow,
+# where a booking waits as "pending" until Confirm is pressed.
+# ---------------------------------------------------------------------------
+[vars]
+AUTO_CONFIRM_BOOKINGS = "yes"
+
 # Runs hourly: WhatsApp appointment reminders (5pm London, day before) and the
 # GDPR retention purge (03:00 London). Both decide internally whether to act.
 [triggers]
